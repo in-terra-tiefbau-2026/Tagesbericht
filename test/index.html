@@ -1893,7 +1893,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   const ARTEN = ["Bagger","Minibagger","Radlader","Dumper","LKW","Transporter","PKW","Tankwagen","Erdrakete","Rüttelplatte","Kanister","Sonstige"];
   const FARBEN = { Gelb:"#f2c200", Blau:"#1971c2", Rot:"#c92a2a", "Grün":"#2b8a3e", Orange:"#e8590c", Lila:"#7048e8", Braun:"#8d5524", Grau:"#868e96", "Weiß":"#ffffff", Schwarz:"#222222" };
   const NUTZ = ["benutzt", "unbenutzt", "gelagert"];
-  let sb = null, ich = "", verwalter = false, geraete = [], uebergaben = [], kolonnen = [], fuehrer = {}, fuehrerLogin = {}, fuehrerVon = {}, laeuft = false, offenVerlauf = null, spaeter = false;
+  let sb = null, ich = "", admin = false, verwalter = false, geraete = [], uebergaben = [], kolonnen = [], fuehrer = {}, fuehrerLogin = {}, fuehrerVon = {}, laeuft = false, offenVerlauf = null, spaeter = false;
   const zeit = s => new Date(s).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const kName = id => { if(!id) return "Lager / Geräteverwalter"; const k = kolonnen.find(x => x.id === id); return k ? `Kolonne ${k.nummer} / ${k.farbe}` : "Kolonne ?"; };
   const gName = g => g ? (g.bezeichnung && g.bezeichnung !== g.art ? `${g.art} – ${g.bezeichnung}` : g.art) : "Gerät";
@@ -1905,7 +1905,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     if(/ohne Login/.test(m)) return "Nicht ausgegeben: Der Kolonnenführer dieser Kolonne hat keinen Login und könnte nicht bestätigen. Bitte zuerst unter „Kolonne → Kolonnen & Leute“ jemanden mit Login nach oben setzen.";
     if(/nicht offen/.test(m)) return "Diese Übergabe ist schon erledigt. Seite neu laden.";
     if(/duplicate|unique/i.test(m)) return "Für dieses Gerät ist schon eine Übergabe offen.";
-    if(/Kolonnenführer/.test(m)) return "Das kann nur der Kolonnenführer dieser Kolonne.";
+    if(/Kolonnenführer|Kolonnenfuehrer der/.test(m)) return "Das kann nur der Kolonnenführer dieser Kolonne (oder der Admin).";
     if(/Berechtigung|permission|row-level/i.test(m)) return "Keine Berechtigung.";
     return "Nicht gespeichert. Bitte Verbindung prüfen und erneut tippen.";
   };
@@ -1981,9 +1981,9 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     sel.innerHTML = kolonnen.map(k => `<option value="${k.id}">${esc(k.nummer)} / ${esc(k.farbe)}</option>`).join("");
     if(alt && kolonnen.some(k => k.id === alt)) sel.value = alt;
     else { const eigene = kolonnen.find(k => fuehrerVon[k.id]); if(eigene) sel.value = eigene.id; }
-    const k = sel.value, istF = !!fuehrerVon[k];
+    const k = sel.value, istF = !!fuehrerVon[k] || admin;
     $("kt-leer").hidden = kolonnen.length > 0;
-    $("kt-rolle").textContent = !k ? "" : istF ? "Sie sind Kolonnenführer dieser Kolonne." : "Nur ansehen: Bestätigen und Zurückgeben kann nur der Kolonnenführer.";
+    $("kt-rolle").textContent = !k ? "" : fuehrerVon[k] ? "Sie sind Kolonnenführer dieser Kolonne." : admin ? `Admin: Sie können für diese Kolonne bestätigen und zurückgeben (Kolonnenführer: ${fuehrer[k] || "keiner"}).` : `Nur ansehen: Bestätigen und Zurückgeben kann nur ${fuehrer[k] || "der Kolonnenführer"}.`;
     const rein = uebergaben.filter(u => u.status === "offen" && u.an_kolonne === k);
     $("kt-eingang").innerHTML = rein.length ? rein.map(u => { const g = geraete.find(x => x.id === u.geraet_id); return `<div class="tg-offen">
       <b>${esc(gName(g))}</b> von ${esc(u.gegeben_von_name)}, ${esc(zeit(u.gegeben_am))}
@@ -2038,6 +2038,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   if(window.tbBereit) window.tbBereit.then(async x => {
     sb = x.sb; ich = x.email.toLowerCase();
     const r = await sb.rpc("ist_geraeteverwalter"); verwalter = !r.error && !!r.data;
+    const rc = await sb.rpc("ist_chef"); admin = !rc.error && !!rc.data;
     $("tab-technik").hidden = !verwalter;
     if(!verwalter && !$("view-technik").hidden) $("tab-form").click();
     try{ await laden(); empfVorbelegen(); }catch(e){}
