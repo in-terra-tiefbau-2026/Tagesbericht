@@ -711,6 +711,8 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
               <label for="kb-breite">Breite <span class="hint">m</span><input id="kb-breite" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 0,3"></label>
               <label for="kb-hp">HP+ <span class="hint">Anzahl</span><input id="kb-hp" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
             </div>
+            <button type="button" class="kb-link" id="kb-sm-knopf">+ Sondermaterial eintragen</button>
+            <label for="kb-sm" id="kb-sm-box" hidden>Sondermaterial <span class="hint">nur wenn anderes Material als üblich verbaut wurde</span><textarea id="kb-sm" maxlength="2000" placeholder="z. B. 2 Schächte extra, Sonderrohr …"></textarea></label>
             <label for="kb-notizen">Bemerkungen zum Tag<textarea id="kb-notizen"></textarea></label>
             <div class="kb-sprache" id="kb-sprache">
               <button class="btn" type="button" id="kb-mikro">🎤 Sprechen</button>
@@ -1674,7 +1676,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const GRUENDE = ["Urlaub", "krank", "unentschuldigt", "sonstiges"];
   let sb = null, ich = "", kolonnen = [], mitglieder = [], berichte = [], aktuell = null, gruende = {}, nachtraege = [], laeuft = false;
-  let pausen = [], wetter = [], anw = [], belag = [];
+  let pausen = [], wetter = [], anw = [], belag = [], smOffen = false;
   const BELAG = ["Asphalt", "Pflaster", "Platten", "Beton", "einfache Strecke ohne Hindernisse"];
 
   const msg = (t, cls) => { const m = $("kb-msg"); m.textContent = t || ""; m.className = "msg " + (cls || ""); };
@@ -1706,7 +1708,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     renderListe();
   }
 
-  async function oeffnen(){
+  async function oeffnen(){ smOffen = false;
     const k = $("kb-kolonne").value, d = $("kb-datum").value; if(!k || !d) return;
     msg("");
     const r = await sb.from("kolonnen_berichte").select("*").eq("kolonne_id", k).eq("datum", d).maybeSingle();
@@ -1719,6 +1721,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       (g.data || []).forEach(x => gruende[x.mitglied_id] = x.grund); nachtraege = n.data || [];
       pausen = (aktuell.pausen || []).map(x => ({ ...x })); wetter = (aktuell.wetter || []).map(x => ({ ...x }));
       $("kb-beginn").value = t5(aktuell.beginn); $("kb-ende").value = t5(aktuell.ende); $("kb-notizen").value = aktuell.notizen || ""; $("kb-meter").value = aktuell.meter ?? "";
+      $("kb-sm").value = aktuell.sondermaterial || "";
       $("kb-tiefe").value = aktuell.tiefe_m ?? ""; $("kb-breite").value = aktuell.breite_m ?? ""; $("kb-hp").value = aktuell.hp_plus ?? "";
       belag = (aktuell.belag || []).map(x => ({ art: x.art, meter: x.meter == null ? "" : String(x.meter) }));
       const bekannte = aktuell.anwesenheit || [];
@@ -1726,7 +1729,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       aktiveMa(k).forEach(m => { if(!anw.some(a => a.mitglied_id === m.id)) anw.push({ mitglied_id: m.id, name: m.name, funktion: m.funktion, anwesend: true }); });
     } else {
       pausen = [{ von: "12:00", bis: "12:30" }]; wetter = [];
-      $("kb-beginn").value = "07:00"; $("kb-ende").value = "16:00"; $("kb-notizen").value = ""; $("kb-meter").value = ""; belag = []; $("kb-tiefe").value = ""; $("kb-breite").value = ""; $("kb-hp").value = "";
+      $("kb-beginn").value = "07:00"; $("kb-ende").value = "16:00"; $("kb-notizen").value = ""; $("kb-meter").value = ""; belag = []; $("kb-tiefe").value = ""; $("kb-breite").value = ""; $("kb-hp").value = ""; $("kb-sm").value = "";
       anw = aktiveMa(k).map(m => ({ mitglied_id: m.id, name: m.name, funktion: m.funktion, anwesend: true, grund: "" }));
     }
     renderForm();
@@ -1753,6 +1756,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
         : `<label class="kb-voll">Grund <span class="hint">sieht nur die Geschäftsführung</span><select data-grund="${i}"><option value="">bitte wählen</option>${GRUENDE.map(g => `<option${g === a.grund ? " selected" : ""}>${g}</option>`).join("")}</select></label>`}
     </div>`).join("") || '<p class="kb-hinweis">Diese Kolonne hat noch keine Mitarbeiter.</p>';
     $("kb-belag").innerHTML = BELAG.map(a => { const x = belag.find(y => y.art === a); return `<div class="kb-belag-z"><button type="button" data-belag="${esc(a)}" aria-pressed="${!!x}">${esc(a)}</button>${x ? `<input type="number" inputmode="decimal" min="0" step="0.5" placeholder="Meter" data-belag-m="${esc(a)}" value="${esc(x.meter)}" aria-label="Meter ${esc(a)}">` : "<span></span>"}</div>`; }).join("");
+    const sm = !!$("kb-sm").value.trim() || smOffen; $("kb-sm-box").hidden = !sm; $("kb-sm-knopf").hidden = sm;
     if(!edit) $("kb-formular").querySelectorAll("input,select,textarea,button").forEach(el => el.disabled = true);
     rechnen();
     // Nachträge
@@ -1800,7 +1804,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     laeuft = true; $("kb-speichern").disabled = true; msg("Speichert …");
     const daten = {
       beginn: $("kb-beginn").value, ende: $("kb-ende").value, pausen, wetter, notizen: $("kb-notizen").value.trim(), belag: belag.map(x => ({ art: x.art, meter: Math.round(Number(x.meter) * 10) / 10 })),
-      tiefe_m: $("kb-tiefe").value === "" ? null : Number($("kb-tiefe").value), breite_m: $("kb-breite").value === "" ? null : Number($("kb-breite").value), hp_plus: $("kb-hp").value === "" ? null : Number($("kb-hp").value), meter: $("kb-meter").value === "" ? null : Math.round(Number($("kb-meter").value) * 10) / 10,
+      tiefe_m: $("kb-tiefe").value === "" ? null : Number($("kb-tiefe").value), breite_m: $("kb-breite").value === "" ? null : Number($("kb-breite").value), hp_plus: $("kb-hp").value === "" ? null : Number($("kb-hp").value), sondermaterial: $("kb-sm").value.trim() || null, meter: $("kb-meter").value === "" ? null : Math.round(Number($("kb-meter").value) * 10) / 10,
       anwesenheit: anw.map(a => { const o = { mitglied_id: a.mitglied_id, name: a.name, funktion: a.funktion || "", anwesend: !!a.anwesend }; if(a.anwesend && a.beginn && a.ende){ o.beginn = a.beginn; o.ende = a.ende; } return o; })
     };
     try{
@@ -1828,7 +1832,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       const p = (b.pausen || []).reduce((s, x) => s + dauer(x.von, x.bis), 0);
       return `<button type="button" class="kb-karte" data-oeffne="${b.kolonne_id}|${b.datum}">
         <span class="ko-name">${esc(fmtD(b.datum))} · Kolonne ${esc(kName(b.kolonne_id))}${b.nachgetragen ? ' <span class="kb-tag">nachgetragen</span>' : ""}</span>
-        <span class="ko-sub">${esc(t5(b.beginn))}–${esc(t5(b.ende))} Uhr, Pause ${p} Min.${b.meter != null ? ` · ${String(b.meter).replace(".", ",")} m` : ""}${(b.belag || []).length ? ` (${b.belag.map(x => esc(x.art) + " " + String(x.meter).replace(".", ",") + " m").join(", ")})` : ""}${b.tiefe_m != null || b.breite_m != null ? ` · T ${String(b.tiefe_m ?? "–").replace(".", ",")} / B ${String(b.breite_m ?? "–").replace(".", ",")} m` : ""}${b.hp_plus != null ? ` · HP+ ${b.hp_plus}` : ""} · ${da} von ${alle} da · ${esc(b.geschrieben_von_name)}</span></button>`;
+        <span class="ko-sub">${esc(t5(b.beginn))}–${esc(t5(b.ende))} Uhr, Pause ${p} Min.${b.meter != null ? ` · ${String(b.meter).replace(".", ",")} m` : ""}${(b.belag || []).length ? ` (${b.belag.map(x => esc(x.art) + " " + String(x.meter).replace(".", ",") + " m").join(", ")})` : ""}${b.tiefe_m != null || b.breite_m != null ? ` · T ${String(b.tiefe_m ?? "–").replace(".", ",")} / B ${String(b.breite_m ?? "–").replace(".", ",")} m` : ""}${b.hp_plus != null ? ` · HP+ ${b.hp_plus}` : ""}${b.sondermaterial ? ` · Sondermaterial: ${esc(b.sondermaterial)}` : ""} · ${da} von ${alle} da · ${esc(b.geschrieben_von_name)}</span></button>`;
     }).join("") || '<p class="kb-hinweis">Noch keine Kolonnenberichte.</p>';
   }
 
@@ -1852,7 +1856,8 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   });
   $("view-kolonnen").addEventListener("click", ev => {
     const t = ev.target.closest("button"); if(!t) return;
-    if(t.dataset.belag){ const a = t.dataset.belag, i = belag.findIndex(y => y.art === a); if(i >= 0) belag.splice(i, 1); else belag.push({ art: a, meter: "" }); renderForm(); const m = document.querySelector(`[data-belag-m="${CSS.escape(a)}"]`); if(m && i < 0) m.focus(); }
+    if(t.id === "kb-sm-knopf"){ smOffen = true; renderForm(); $("kb-sm").focus(); }
+    else if(t.dataset.belag){ const a = t.dataset.belag, i = belag.findIndex(y => y.art === a); if(i >= 0) belag.splice(i, 1); else belag.push({ art: a, meter: "" }); renderForm(); const m = document.querySelector(`[data-belag-m="${CSS.escape(a)}"]`); if(m && i < 0) m.focus(); }
     else if(t.dataset.px){ pausen.splice(+t.dataset.px, 1); renderForm(); }
     else if(t.dataset.wx){ wetter.splice(+t.dataset.wx, 1); renderForm(); }
     else if(t.dataset.da){ anw[t.dataset.da].anwesend = true; renderForm(); }
