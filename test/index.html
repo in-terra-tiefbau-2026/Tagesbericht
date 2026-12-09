@@ -130,7 +130,9 @@ textarea{min-height:96px;resize:vertical}
 .pv-inner{position:relative;width:100%}
 .pv-inner img{display:block;width:100%;max-width:none;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .pv-inner svg{position:absolute;inset:0;width:100%;height:100%}
-.pv-inner.drawing{cursor:crosshair}
+.pv-inner.drawing{cursor:crosshair;touch-action:none}
+.pv-inner.drawing.pan{cursor:grab;touch-action:auto}
+#draw-pan[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
 .pv{display:grid;gap:8px}
 .draw-tools{display:flex;flex-wrap:wrap;gap:8px}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -527,7 +529,8 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
               <div id="form-viewer"></div>
               <div class="draw-tools">
                 <button type="button" class="btn primary" id="draw-start">Strecke einzeichnen</button>
-                <button type="button" class="btn" id="draw-undo" hidden>Letzten Punkt löschen</button>
+                <button type="button" class="btn" id="draw-pan" hidden aria-pressed="false">✋ Plan verschieben</button>
+                <button type="button" class="btn" id="draw-undo" hidden>↶ Letzten Strich löschen</button>
                 <button type="button" class="btn primary" id="draw-done" hidden>Strecke fertig</button>
                 <button type="button" class="btn" id="draw-cancel" hidden>Abbrechen</button>
               </div>
@@ -1143,7 +1146,7 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
   const pts = st => (Array.isArray(st.punkte) ? st.punkte : []).map(p => Array.isArray(p) ? p : [p.x, p.y]).filter(p => isFinite(p[0]) && isFinite(p[1]));
 
   // Planansicht: Bild + Linien darüber, mit Zoom-Tasten
-  function planViewer(host, onTap){
+  function planViewer(host, onTap, onDraw){
     host.className = "pv";
     host.innerHTML = `<div class="pv-tools"><button type="button" data-z="-1" aria-label="Verkleinern">−</button><span>100 %</span><button type="button" data-z="1" aria-label="Vergrößern">+</button></div>
       <div class="pv-scroll"><div class="pv-inner"><img alt="Plan"><svg xmlns="http://www.w3.org/2000/svg"></svg></div></div>`;
@@ -1159,8 +1162,25 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
     });
     img.addEventListener("load", redraw);
     img.addEventListener("error", () => { svg.innerHTML = ""; });
+    // Zeichnen mit dem Finger: drücken, ziehen, loslassen = ein Strich; kurzes Tippen = ein Punkt
+    let zug = null;
+    const pos = e => { const r = inner.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
+    const zeichnenAn = () => onDraw && plan && inner.classList.contains("drawing") && !inner.classList.contains("pan");
+    inner.addEventListener("pointerdown", e => {
+      if(!zeichnenAn() || (e.pointerType === "mouse" && e.button !== 0)) return;
+      if(zug){ zug = null; onDraw(null, true); return; } // zweiter Finger: Strich verwerfen
+      e.preventDefault(); try{ inner.setPointerCapture(e.pointerId); }catch(_){}
+      zug = { id: e.pointerId, punkte: [pos(e)], x: e.clientX, y: e.clientY }; onDraw(zug.punkte, false);
+    });
+    inner.addEventListener("pointermove", e => {
+      if(!zug || e.pointerId !== zug.id) return;
+      if(Math.hypot(e.clientX - zug.x, e.clientY - zug.y) < 8) return;
+      zug.x = e.clientX; zug.y = e.clientY; zug.punkte.push(pos(e)); onDraw(zug.punkte, false);
+    });
+    const ende = e => { if(!zug || e.pointerId !== zug.id) return; const pk = zug.punkte; zug = null; onDraw(pk, true); };
+    inner.addEventListener("pointerup", ende); inner.addEventListener("pointercancel", ende);
     inner.addEventListener("click", e => {
-      if(!onTap || !plan) return;
+      if(!onTap || !plan || (onDraw && inner.classList.contains("drawing"))) return;
       const r = inner.getBoundingClientRect();
       onTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
     });
@@ -1188,14 +1208,21 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
     return {
       setPlan(p){ if(plan && p && plan.id === p.id) return; plan = p; if(p){ img.src = "_blob/" + p.assetId; } else { img.removeAttribute("src"); svg.innerHTML = ""; } },
       setLinien(l){ linien = l; redraw(); },
-      drawing(on){ inner.classList.toggle("drawing", on); },
+      drawing(on){ inner.classList.toggle("drawing", on); if(!on) inner.classList.remove("pan"); },
+      pan(on){ inner.classList.toggle("pan", on); },
       redraw
     };
   }
 
-  const formViewer = planViewer($("form-viewer"), (x, y) => {
+  // Striche: aktuelle = alle Punkte der Strecke, striche = Startindex jedes Strichs (für „Letzten Strich löschen“)
+  let striche = [];
+  const formViewer = planViewer($("form-viewer"), null, (pk, fertig) => {
     if(!zeichnet) return;
-    aktuelle.push([Math.min(1, Math.max(0, x)), Math.min(1, Math.max(0, y))]);
+    const basis = striche.length && striche[striche.length - 1].offen ? striche.pop().start : aktuelle.length;
+    aktuelle.length = basis;
+    if(pk) aktuelle.push(...pk);
+    if(pk && !fertig) striche.push({ start: basis, offen: true });
+    else if(pk && fertig) striche.push({ start: basis });
     zeichnenUI(); formLinien();
   });
   const plViewer = planViewer($("pl-viewer"), null);
@@ -1212,22 +1239,25 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
     formViewer.setLinien(l);
   }
   function zeichnenUI(){
-    $("draw-start").hidden = zeichnet; $("draw-undo").hidden = !zeichnet || !aktuelle.length;
+    $("draw-start").hidden = zeichnet; $("draw-undo").hidden = !zeichnet || !aktuelle.length; $("draw-pan").hidden = !zeichnet;
     $("draw-done").hidden = !zeichnet; $("draw-cancel").hidden = !zeichnet;
     $("plan-sel").disabled = zeichnet;
     $("draw-hint").textContent = zeichnet
-      ? (aktuelle.length < 2 ? "Tippen Sie auf dem Plan Punkt für Punkt entlang der Strecke (mindestens 2 Punkte). Mit + vergrößern." : `${aktuelle.length} Punkte gesetzt. Weiter tippen oder „Strecke fertig“.`)
+      ? ($("draw-pan").getAttribute("aria-pressed") === "true" ? "Plan verschieben ist an: Finger bewegt den Plan. Zum Weiterzeichnen „✋ Plan verschieben“ wieder antippen."
+        : aktuelle.length < 2 ? "Mit dem Finger die Strecke auf dem Plan nachziehen (oder Punkt für Punkt tippen). Mit + vergrößern, mit „✋ Plan verschieben“ den Ausschnitt bewegen." : "Weiter zeichnen oder „Strecke fertig“. Falsch? „↶ Letzten Strich löschen“.")
       : "Graue Linien sind Strecken aus früheren Berichten.";
     formViewer.drawing(zeichnet);
   }
-  function zeichnenAbbrechen(){ zeichnet = false; aktuelle = []; zeichnenUI(); formLinien(); }
-  $("draw-start").addEventListener("click", () => { zeichnet = true; aktuelle = []; zeichnenUI(); formLinien(); });
-  $("draw-undo").addEventListener("click", () => { aktuelle.pop(); zeichnenUI(); formLinien(); });
+  function panAus(){ $("draw-pan").setAttribute("aria-pressed", "false"); formViewer.pan(false); }
+  function zeichnenAbbrechen(){ zeichnet = false; aktuelle = []; striche = []; panAus(); zeichnenUI(); formLinien(); }
+  $("draw-start").addEventListener("click", () => { zeichnet = true; aktuelle = []; striche = []; panAus(); zeichnenUI(); formLinien(); });
+  $("draw-undo").addEventListener("click", () => { const st = striche.pop(); aktuelle.length = st ? st.start : Math.max(0, aktuelle.length - 1); zeichnenUI(); formLinien(); });
+  $("draw-pan").addEventListener("click", () => { const an = $("draw-pan").getAttribute("aria-pressed") !== "true"; $("draw-pan").setAttribute("aria-pressed", String(an)); formViewer.pan(an); zeichnenUI(); });
   $("draw-cancel").addEventListener("click", zeichnenAbbrechen);
   $("draw-done").addEventListener("click", () => {
     if(aktuelle.length < 2){ $("draw-hint").textContent = "Bitte mindestens 2 Punkte auf dem Plan setzen."; return; }
     neueStrecken.push({ planId: $("plan-sel").value, punkte: aktuelle.slice(), laenge: null, notiz: "" });
-    zeichnet = false; aktuelle = []; zeichnenUI(); renderStreckenForm(); formLinien();
+    zeichnet = false; aktuelle = []; striche = []; panAus(); zeichnenUI(); renderStreckenForm(); formLinien();
   });
   function renderStreckenForm(){
     $("strecken-form").innerHTML = neueStrecken.map((st, i) => `<div class="strecke">
