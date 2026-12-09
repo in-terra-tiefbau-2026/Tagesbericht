@@ -187,7 +187,10 @@ textarea{min-height:96px;resize:vertical}
 .tabs.zwei{grid-template-columns:1fr 1fr}
 #ko-unter{grid-template-columns:repeat(3,1fr)}
 #ko-unter button{font-size:.85rem;padding:10px 2px}
-#kt-bereich[hidden],#view-technik[hidden],#view-raketen[hidden]{display:none!important}
+#kt-bereich[hidden],#view-technik[hidden],#view-raketen[hidden],#view-woche[hidden]{display:none!important}
+.wo-nav{display:grid;grid-template-columns:56px 1fr 56px;gap:8px;align-items:center;text-align:center}
+.wo-karte{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:6px;background:var(--card)}
+.wo-karte table{width:100%;border-collapse:collapse;font-size:.92rem}.wo-karte td{padding:3px 0;border-top:1px solid var(--line)}.wo-karte td:last-child{text-align:right;font-weight:600;white-space:nowrap}
 .rk-tag{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;background:var(--card)}
 .rk-zeile{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:8px}
 .tg-karte{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
@@ -439,6 +442,7 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
       <button id="tab-kolonnen" role="tab" aria-selected="false">Kolonne</button>
       <button id="tab-technik" role="tab" aria-selected="false" hidden>Technik</button>
       <button id="tab-raketen" role="tab" aria-selected="false" hidden>Raketen</button>
+      <button id="tab-woche" role="tab" aria-selected="false" hidden>Woche</button>
     </div>
   </header>
 
@@ -649,6 +653,15 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
     <div class="group"><h2>Rückgaben bestätigen</h2><div id="tg-eingang" style="display:grid;gap:10px"></div></div>
     <div class="group"><h2>Bei den Kolonnen</h2><div id="tg-liste" style="display:grid;gap:14px"></div></div>
     <p class="note">Ein Gerät gilt erst als übergeben, wenn der Kolonnenführer „Erhalten“ bestätigt. Alle Übergaben bleiben mit Datum, Uhrzeit und Namen gespeichert und können nicht gelöscht werden.</p>
+  </section>
+  <!-- Wochenübersicht (Ergänzung 09.12.2026), nur Geschäftsführung -->
+  <section class="view" id="view-woche" hidden>
+    <div class="group">
+      <div class="wo-nav"><button class="btn" type="button" id="wo-zurueck" aria-label="Woche davor">◀</button><div><div class="ko-name" id="wo-titel"></div><div class="ko-sub" id="wo-zeitraum"></div></div><button class="btn" type="button" id="wo-vor" aria-label="Woche danach">▶</button></div>
+      <div class="msg" id="wo-msg" role="status"></div>
+    </div>
+    <div id="wo-liste" style="display:grid;gap:12px"></div>
+    <p class="note">Summen aus den Kolonnenberichten und Raketen-Einträgen (Montag bis Sonntag). Berichte können bis Folgetag 18:00 Uhr geändert werden – die Woche ist also erst Montag 18:00 Uhr endgültig.</p>
   </section>
   <!-- Raketen (Ergänzung 09.12.2026): eigener Reiter für die Raketen-Kolonnen -->
   <section class="view" id="view-raketen" hidden>
@@ -1448,8 +1461,8 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   // ---------- Reiter ----------
   function zeige(tab){
     const form = tab === "form";
-    $("view-form").hidden = !form; $("view-list").hidden = tab !== "list"; $("view-plan").hidden = tab !== "plan"; $("view-urlaub").hidden = tab !== "urlaub"; $("view-kolonnen").hidden = tab !== "kolonnen"; $("view-technik").hidden = tab !== "technik"; $("view-raketen").hidden = tab !== "raketen"; $("savebar").hidden = !form;
-    $("tab-form").setAttribute("aria-selected", form); $("tab-list").setAttribute("aria-selected", tab === "list"); $("tab-plan").setAttribute("aria-selected", tab === "plan"); $("tab-urlaub").setAttribute("aria-selected", tab === "urlaub"); $("tab-kolonnen").setAttribute("aria-selected", tab === "kolonnen"); $("tab-technik").setAttribute("aria-selected", tab === "technik"); $("tab-raketen").setAttribute("aria-selected", tab === "raketen");
+    $("view-form").hidden = !form; $("view-list").hidden = tab !== "list"; $("view-plan").hidden = tab !== "plan"; $("view-urlaub").hidden = tab !== "urlaub"; $("view-kolonnen").hidden = tab !== "kolonnen"; $("view-technik").hidden = tab !== "technik"; $("view-raketen").hidden = tab !== "raketen"; $("view-woche").hidden = tab !== "woche"; $("savebar").hidden = !form;
+    $("tab-form").setAttribute("aria-selected", form); $("tab-list").setAttribute("aria-selected", tab === "list"); $("tab-plan").setAttribute("aria-selected", tab === "plan"); $("tab-urlaub").setAttribute("aria-selected", tab === "urlaub"); $("tab-kolonnen").setAttribute("aria-selected", tab === "kolonnen"); $("tab-technik").setAttribute("aria-selected", tab === "technik"); $("tab-raketen").setAttribute("aria-selected", tab === "raketen"); $("tab-woche").setAttribute("aria-selected", tab === "woche"); if(tab === "woche" && window.tbWocheLaden) window.tbWocheLaden();
     if(tab === "plan") requestAnimationFrame(() => plViewer.redraw());
     if(form) requestAnimationFrame(() => formViewer.redraw());
     try{ localStorage.setItem(LS_KEY + "-tab", tab); }catch(e){}
@@ -1462,7 +1475,8 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   $("tab-kolonnen").addEventListener("click", () => zeige("kolonnen"));
   $("tab-technik").addEventListener("click", () => zeige("technik"));
   $("tab-raketen").addEventListener("click", () => zeige("raketen"));
-  let startTab = location.hash === "#uebersicht" ? "list" : location.hash === "#plaene" ? "plan" : location.hash === "#urlaub" ? "urlaub" : location.hash === "#kolonnen" ? "kolonnen" : location.hash === "#technik" ? "technik" : location.hash === "#raketen" ? "raketen" : "form";
+  $("tab-woche").addEventListener("click", () => zeige("woche"));
+  let startTab = location.hash === "#uebersicht" ? "list" : location.hash === "#plaene" ? "plan" : location.hash === "#urlaub" ? "urlaub" : location.hash === "#kolonnen" ? "kolonnen" : location.hash === "#technik" ? "technik" : location.hash === "#raketen" ? "raketen" : location.hash === "#woche" ? "woche" : "form";
   if(!location.hash){ try{ startTab = localStorage.getItem(LS_KEY + "-tab") || "form"; }catch(e){} }
 
   // ---------- Start ----------
@@ -2176,6 +2190,76 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   });
   $("rk-datum").value = heute();
   if(window.tbBereit) window.tbBereit.then(x => { sb = x.sb; ich = x.email.toLowerCase(); laden().catch(() => {}); });
+})();
+</script>
+
+<script>
+/* Ergänzung 09.12.2026: Reiter Woche – Wochenauswertung je Kolonne (nur Geschäftsführung) */
+(function(){
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const BELAG = ["Asphalt", "Pflaster", "Platten", "Beton", "einfache Strecke ohne Hindernisse"];
+  let sb = null, montag = null, laeuft = false;
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const plus = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const zahl = n => (Math.round(n * 10) / 10).toLocaleString("de-DE");
+  const min = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + m; };
+  const dauer = (a, b) => a && b && min(b) > min(a) ? min(b) - min(a) : 0;
+  function kw(d){ const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const n = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - n); const j = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - j) / 864e5 + 1) / 7); }
+  function startWoche(){ const h = new Date(); h.setHours(12, 0, 0, 0); const w = (h.getDay() + 6) % 7; let m = plus(h, -w); if(w === 0) m = plus(m, -7); return m; } // Montag: Vorwoche, sonst laufende Woche
+  const zeile = (l, w) => `<tr><td>${l}</td><td>${w}</td></tr>`;
+  async function laden(){
+    if(laeuft || !sb) return; laeuft = true;
+    const von = iso(montag), bis = iso(plus(montag, 6));
+    $("wo-titel").textContent = `KW ${kw(montag)} / ${montag.getFullYear()}`;
+    $("wo-zeitraum").textContent = `${plus(montag, 0).toLocaleDateString("de-DE")} – ${plus(montag, 6).toLocaleDateString("de-DE")}`;
+    $("wo-msg").textContent = "Lädt …"; $("wo-msg").className = "msg";
+    try{
+      const [k, b, r] = await Promise.all([
+        sb.from("kolonnen").select("id,nummer,farbe,typ").eq("aktiv", true).order("nummer"),
+        sb.from("kolonnen_berichte").select("*").gte("datum", von).lte("datum", bis),
+        sb.from("raketen_eintraege").select("*").gte("datum", von).lte("datum", bis)
+      ]);
+      if(k.error || b.error || r.error) throw (k.error || b.error || r.error);
+      $("wo-liste").innerHTML = k.data.map(kol => {
+        if(kol.typ === "rakete"){
+          const l = r.data.filter(x => x.kolonne_id === kol.id);
+          const tage = new Set(l.map(x => x.datum)).size;
+          return `<div class="wo-karte"><div class="ko-name">${esc(kol.nummer)}</div><table>
+            ${zeile("Tage mit Einträgen", tage)}${zeile("Pressung gesamt", zahl(l.reduce((s, x) => s + (Number(x.pressung_m) || 0), 0)) + " m")}
+            ${zeile("Hausanschlüsse gesamt", l.reduce((s, x) => s + (Number(x.hausanschluesse) || 0), 0))}${zeile("Adressen / Einträge", l.length)}</table>
+            ${l.length ? `<div class="ko-sub">${[...new Set(l.map(x => x.adresse))].map(esc).join(" · ")}</div>` : ""}</div>`;
+        }
+        const l = b.data.filter(x => x.kolonne_id === kol.id);
+        const meter = l.reduce((s, x) => s + (Number(x.meter) || 0), 0);
+        const proBelag = BELAG.map(a => [a, l.reduce((s, x) => s + (x.belag || []).filter(y => y.art === a).reduce((t, y) => t + (Number(y.meter) || 0), 0), 0)]).filter(x => x[1] > 0);
+        const hp = l.reduce((s, x) => s + (Number(x.hp_plus) || 0), 0);
+        const pt = l.reduce((s, x) => s + (x.anwesenheit || []).filter(a => a.anwesend).length, 0);
+        const std = l.reduce((s, x) => s + Math.max(0, dauer(x.beginn, x.ende) - (x.pausen || []).reduce((t, p) => t + dauer(p.von, p.bis), 0)), 0) / 60;
+        const wetter = l.reduce((s, x) => s + (x.wetter || []).reduce((t, w) => t + dauer(w.von, w.bis), 0), 0) / 60;
+        const trassen = [...new Set(l.filter(x => x.trasse_art || x.trasse_nr).map(x => `${x.trasse_art || "Trasse"}${x.trasse_nr ? " " + x.trasse_nr : ""}`))];
+        const sm = l.filter(x => x.sondermaterial).map(x => `${new Date(x.datum + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short" })}: ${x.sondermaterial}`);
+        return `<div class="wo-karte"><div class="ko-name">Kolonne ${esc(kol.nummer)} / ${esc(kol.farbe)}</div><table>
+          ${zeile("Berichte (Tage)", l.length)}${zeile("Gegraben gesamt", zahl(meter) + " m")}
+          ${proBelag.map(([a, m]) => zeile("&nbsp;&nbsp;davon " + esc(a), zahl(m) + " m")).join("")}
+          ${zeile("HP+ gesamt", hp)}${zeile("Arbeitszeit Kolonne (ohne Pause)", zahl(std) + " Std.")}${wetter ? zeile("davon Wetterbehinderung", zahl(wetter) + " Std.") : ""}${zeile("Personentage anwesend", pt)}</table>
+          ${trassen.length ? `<div class="ko-sub"><b>Trassen:</b> ${trassen.map(esc).join(", ")}</div>` : ""}
+          ${sm.length ? `<div class="ko-sub"><b>Sondermaterial:</b> ${sm.map(esc).join(" · ")}</div>` : ""}</div>`;
+      }).join("") || '<p class="kb-hinweis">Keine Kolonnen.</p>';
+      $("wo-msg").textContent = "";
+    }catch(e){ $("wo-msg").textContent = "Auswertung konnte nicht geladen werden. Bitte neu laden."; $("wo-msg").className = "msg err"; }
+    finally{ laeuft = false; }
+  }
+  $("wo-zurueck").addEventListener("click", () => { montag = plus(montag, -7); laden(); });
+  $("wo-vor").addEventListener("click", () => { montag = plus(montag, 7); laden(); });
+  montag = startWoche();
+  if(window.tbBereit) window.tbBereit.then(async x => {
+    sb = x.sb; const r = await sb.rpc("ist_chef"); const chef = !r.error && !!r.data;
+    $("tab-woche").hidden = !chef;
+    if(!chef){ if(!$("view-woche").hidden) $("tab-form").click(); return; }
+    window.tbWocheLaden = laden;
+    if(!$("view-woche").hidden) laden();
+  });
 })();
 </script>
 
