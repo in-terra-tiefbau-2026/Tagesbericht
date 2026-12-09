@@ -707,8 +707,8 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
             <div><div style="font-weight:600;margin-bottom:6px">Oberfläche <span class="hint">antippen, dann Meter eintragen</span></div><div class="kb-belag" id="kb-belag"></div></div>
             <label for="kb-meter">Heute gegraben <span class="hint" id="kb-meter-hint">in Metern, zum Feierabend</span><input id="kb-meter" type="number" inputmode="decimal" min="0" step="0.5" placeholder="z. B. 35"></label>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-              <label for="kb-tiefe">Tiefe <span class="hint">cm</span><input id="kb-tiefe" type="number" inputmode="decimal" min="0" step="1" placeholder="z. B. 60"></label>
-              <label for="kb-breite">Breite <span class="hint">cm</span><input id="kb-breite" type="number" inputmode="decimal" min="0" step="1" placeholder="z. B. 30"></label>
+              <label for="kb-tiefe">Tiefe <span class="hint">m</span><input id="kb-tiefe" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 0,6"></label>
+              <label for="kb-breite">Breite <span class="hint">m</span><input id="kb-breite" type="number" inputmode="decimal" min="0" step="0.01" placeholder="z. B. 0,3"></label>
               <label for="kb-hp">HP+ <span class="hint">Anzahl</span><input id="kb-hp" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
             </div>
             <label for="kb-notizen">Bemerkungen zum Tag<textarea id="kb-notizen"></textarea></label>
@@ -1719,7 +1719,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       (g.data || []).forEach(x => gruende[x.mitglied_id] = x.grund); nachtraege = n.data || [];
       pausen = (aktuell.pausen || []).map(x => ({ ...x })); wetter = (aktuell.wetter || []).map(x => ({ ...x }));
       $("kb-beginn").value = t5(aktuell.beginn); $("kb-ende").value = t5(aktuell.ende); $("kb-notizen").value = aktuell.notizen || ""; $("kb-meter").value = aktuell.meter ?? "";
-      $("kb-tiefe").value = aktuell.tiefe_cm ?? ""; $("kb-breite").value = aktuell.breite_cm ?? ""; $("kb-hp").value = aktuell.hp_plus ?? "";
+      $("kb-tiefe").value = aktuell.tiefe_m ?? ""; $("kb-breite").value = aktuell.breite_m ?? ""; $("kb-hp").value = aktuell.hp_plus ?? "";
       belag = (aktuell.belag || []).map(x => ({ art: x.art, meter: x.meter == null ? "" : String(x.meter) }));
       const bekannte = aktuell.anwesenheit || [];
       anw = bekannte.map(a => ({ ...a, grund: gruende[a.mitglied_id] || "" }));
@@ -1784,7 +1784,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       if(a.anwesend && (a.beginn || a.ende) && (!a.beginn || !a.ende || min(a.ende) <= min(a.beginn))) return `Bitte bei ${a.name} die eigene Zeit vollständig eintragen.`;
     }
     for(const x of belag){ if(x.meter === "" || !(Number(x.meter) >= 0 && Number(x.meter) <= 100000)) return `Bitte bei „${x.art}“ die Meter eintragen (oder die Oberfläche wieder abwählen).`; }
-    for(const [id, n, max] of [["kb-tiefe", "Tiefe", 1000], ["kb-breite", "Breite", 1000], ["kb-hp", "HP+", 10000]]){ const v = $(id).value; if(v !== "" && !(Number(v) >= 0 && Number(v) <= max)) return `Bitte bei „${n}“ eine Zahl eintragen.`; }
+    for(const [id, n, max] of [["kb-tiefe", "Tiefe", 20], ["kb-breite", "Breite", 20], ["kb-hp", "HP+", 10000]]){ const v = $(id).value; if(v !== "" && !(Number(v) >= 0 && Number(v) <= max)) return `Bitte bei „${n}“ eine Zahl eintragen.`; }
     if($("kb-hp").value !== "" && !Number.isInteger(Number($("kb-hp").value))) return "Bei HP+ bitte eine ganze Zahl eintragen.";
     const mt = $("kb-meter").value; if(mt !== "" && !(Number(mt) >= 0 && Number(mt) <= 100000)) return "Bitte bei den Metern eine Zahl eintragen.";
     if(!$("kb-datum").value || $("kb-datum").value > heute()) return "Das Datum darf nicht in der Zukunft liegen.";
@@ -1800,7 +1800,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     laeuft = true; $("kb-speichern").disabled = true; msg("Speichert …");
     const daten = {
       beginn: $("kb-beginn").value, ende: $("kb-ende").value, pausen, wetter, notizen: $("kb-notizen").value.trim(), belag: belag.map(x => ({ art: x.art, meter: Math.round(Number(x.meter) * 10) / 10 })),
-      tiefe_cm: $("kb-tiefe").value === "" ? null : Number($("kb-tiefe").value), breite_cm: $("kb-breite").value === "" ? null : Number($("kb-breite").value), hp_plus: $("kb-hp").value === "" ? null : Number($("kb-hp").value), meter: $("kb-meter").value === "" ? null : Math.round(Number($("kb-meter").value) * 10) / 10,
+      tiefe_m: $("kb-tiefe").value === "" ? null : Number($("kb-tiefe").value), breite_m: $("kb-breite").value === "" ? null : Number($("kb-breite").value), hp_plus: $("kb-hp").value === "" ? null : Number($("kb-hp").value), meter: $("kb-meter").value === "" ? null : Math.round(Number($("kb-meter").value) * 10) / 10,
       anwesenheit: anw.map(a => { const o = { mitglied_id: a.mitglied_id, name: a.name, funktion: a.funktion || "", anwesend: !!a.anwesend }; if(a.anwesend && a.beginn && a.ende){ o.beginn = a.beginn; o.ende = a.ende; } return o; })
     };
     try{
@@ -1828,7 +1828,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
       const p = (b.pausen || []).reduce((s, x) => s + dauer(x.von, x.bis), 0);
       return `<button type="button" class="kb-karte" data-oeffne="${b.kolonne_id}|${b.datum}">
         <span class="ko-name">${esc(fmtD(b.datum))} · Kolonne ${esc(kName(b.kolonne_id))}${b.nachgetragen ? ' <span class="kb-tag">nachgetragen</span>' : ""}</span>
-        <span class="ko-sub">${esc(t5(b.beginn))}–${esc(t5(b.ende))} Uhr, Pause ${p} Min.${b.meter != null ? ` · ${String(b.meter).replace(".", ",")} m` : ""}${(b.belag || []).length ? ` (${b.belag.map(x => esc(x.art) + " " + String(x.meter).replace(".", ",") + " m").join(", ")})` : ""}${b.tiefe_cm != null || b.breite_cm != null ? ` · T ${b.tiefe_cm ?? "–"} / B ${b.breite_cm ?? "–"} cm` : ""}${b.hp_plus != null ? ` · HP+ ${b.hp_plus}` : ""} · ${da} von ${alle} da · ${esc(b.geschrieben_von_name)}</span></button>`;
+        <span class="ko-sub">${esc(t5(b.beginn))}–${esc(t5(b.ende))} Uhr, Pause ${p} Min.${b.meter != null ? ` · ${String(b.meter).replace(".", ",")} m` : ""}${(b.belag || []).length ? ` (${b.belag.map(x => esc(x.art) + " " + String(x.meter).replace(".", ",") + " m").join(", ")})` : ""}${b.tiefe_m != null || b.breite_m != null ? ` · T ${String(b.tiefe_m ?? "–").replace(".", ",")} / B ${String(b.breite_m ?? "–").replace(".", ",")} m` : ""}${b.hp_plus != null ? ` · HP+ ${b.hp_plus}` : ""} · ${da} von ${alle} da · ${esc(b.geschrieben_von_name)}</span></button>`;
     }).join("") || '<p class="kb-hinweis">Noch keine Kolonnenberichte.</p>';
   }
 
