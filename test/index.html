@@ -187,7 +187,9 @@ textarea{min-height:96px;resize:vertical}
 .tabs.zwei{grid-template-columns:1fr 1fr}
 #ko-unter{grid-template-columns:repeat(3,1fr)}
 #ko-unter button{font-size:.85rem;padding:10px 2px}
-#kt-bereich[hidden],#view-technik[hidden]{display:none!important}
+#kt-bereich[hidden],#view-technik[hidden],#view-raketen[hidden]{display:none!important}
+.rk-tag{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;background:var(--card)}
+.rk-zeile{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;border-top:1px solid var(--line);padding-top:8px}
 .tg-karte{display:grid;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
 .tg-kopf{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .tg-n{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;border-radius:4px;padding:2px 8px;white-space:nowrap}
@@ -436,6 +438,7 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
       <button id="tab-urlaub" role="tab" aria-selected="false">Urlaub</button>
       <button id="tab-kolonnen" role="tab" aria-selected="false">Kolonne</button>
       <button id="tab-technik" role="tab" aria-selected="false" hidden>Technik</button>
+      <button id="tab-raketen" role="tab" aria-selected="false" hidden>Raketen</button>
     </div>
   </header>
 
@@ -538,7 +541,7 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
           <div class="files" id="up-list"></div>
         </div>
 
-        <div class="group">
+        <div class="group" hidden><!-- Kabelschaden entfernt 09.12.2026 (Viktoria); alte Einträge bleiben in der Berichtsansicht sichtbar -->
           <h2>Kabelschaden</h2>
           <div class="question">Wurde heute ein Kabel beschädigt?</div>
           <div class="seg" role="radiogroup" aria-label="Kabelschaden">
@@ -646,6 +649,25 @@ button:disabled,input:disabled,select:disabled,textarea:disabled{opacity:.65}
     <div class="group"><h2>Rückgaben bestätigen</h2><div id="tg-eingang" style="display:grid;gap:10px"></div></div>
     <div class="group"><h2>Bei den Kolonnen</h2><div id="tg-liste" style="display:grid;gap:14px"></div></div>
     <p class="note">Ein Gerät gilt erst als übergeben, wenn der Kolonnenführer „Erhalten“ bestätigt. Alle Übergaben bleiben mit Datum, Uhrzeit und Namen gespeichert und können nicht gelöscht werden.</p>
+  </section>
+  <!-- Raketen (Ergänzung 09.12.2026): eigener Reiter für die Raketen-Kolonnen -->
+  <section class="view" id="view-raketen" hidden>
+    <div class="group">
+      <h2>Raketen – Eintrag</h2>
+      <div class="row">
+        <label for="rk-kolonne"><span class="req">Kolonne</span><select id="rk-kolonne"></select></label>
+        <label for="rk-datum"><span class="req">Datum</span><input id="rk-datum" type="date"></label>
+      </div>
+      <label for="rk-adresse"><span class="req">Adresse / Baustelle-Bezeichnung</span><input id="rk-adresse" maxlength="300" autocomplete="off" placeholder="z. B. Musterweg 12, Hannover / NVT 0001"></label>
+      <div class="row">
+        <label for="rk-pressung">Pressung <span class="hint">in Metern</span><input id="rk-pressung" type="number" inputmode="decimal" min="0" step="0.5" placeholder="z. B. 12"></label>
+        <label for="rk-ha">Hausanschlüsse <span class="hint">Anzahl</span><input id="rk-ha" type="number" inputmode="numeric" min="0" step="1" placeholder="0"></label>
+      </div>
+      <div class="msg" id="rk-msg" role="status"></div>
+      <button class="save" type="button" id="rk-speichern">Eintrag speichern</button>
+      <p class="kb-hinweis">Mehrere Adressen am Tag? Einfach mehrere Einträge speichern. Eigene Einträge können bis zum Folgetag 18:00 Uhr gelöscht werden.</p>
+    </div>
+    <div class="group"><h2>Letzte Einträge</h2><div id="rk-liste" style="display:grid;gap:10px"></div></div>
   </section>
   <div class="tg-popup" id="tg-popup" hidden role="dialog" aria-modal="true" aria-labelledby="tg-popup-titel">
     <div class="tg-popup-in">
@@ -1426,8 +1448,8 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   // ---------- Reiter ----------
   function zeige(tab){
     const form = tab === "form";
-    $("view-form").hidden = !form; $("view-list").hidden = tab !== "list"; $("view-plan").hidden = tab !== "plan"; $("view-urlaub").hidden = tab !== "urlaub"; $("view-kolonnen").hidden = tab !== "kolonnen"; $("view-technik").hidden = tab !== "technik"; $("savebar").hidden = !form;
-    $("tab-form").setAttribute("aria-selected", form); $("tab-list").setAttribute("aria-selected", tab === "list"); $("tab-plan").setAttribute("aria-selected", tab === "plan"); $("tab-urlaub").setAttribute("aria-selected", tab === "urlaub"); $("tab-kolonnen").setAttribute("aria-selected", tab === "kolonnen"); $("tab-technik").setAttribute("aria-selected", tab === "technik");
+    $("view-form").hidden = !form; $("view-list").hidden = tab !== "list"; $("view-plan").hidden = tab !== "plan"; $("view-urlaub").hidden = tab !== "urlaub"; $("view-kolonnen").hidden = tab !== "kolonnen"; $("view-technik").hidden = tab !== "technik"; $("view-raketen").hidden = tab !== "raketen"; $("savebar").hidden = !form;
+    $("tab-form").setAttribute("aria-selected", form); $("tab-list").setAttribute("aria-selected", tab === "list"); $("tab-plan").setAttribute("aria-selected", tab === "plan"); $("tab-urlaub").setAttribute("aria-selected", tab === "urlaub"); $("tab-kolonnen").setAttribute("aria-selected", tab === "kolonnen"); $("tab-technik").setAttribute("aria-selected", tab === "technik"); $("tab-raketen").setAttribute("aria-selected", tab === "raketen");
     if(tab === "plan") requestAnimationFrame(() => plViewer.redraw());
     if(form) requestAnimationFrame(() => formViewer.redraw());
     try{ localStorage.setItem(LS_KEY + "-tab", tab); }catch(e){}
@@ -1439,7 +1461,8 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
   $("tab-urlaub").addEventListener("click", () => zeige("urlaub"));
   $("tab-kolonnen").addEventListener("click", () => zeige("kolonnen"));
   $("tab-technik").addEventListener("click", () => zeige("technik"));
-  let startTab = location.hash === "#uebersicht" ? "list" : location.hash === "#plaene" ? "plan" : location.hash === "#urlaub" ? "urlaub" : location.hash === "#kolonnen" ? "kolonnen" : location.hash === "#technik" ? "technik" : "form";
+  $("tab-raketen").addEventListener("click", () => zeige("raketen"));
+  let startTab = location.hash === "#uebersicht" ? "list" : location.hash === "#plaene" ? "plan" : location.hash === "#urlaub" ? "urlaub" : location.hash === "#kolonnen" ? "kolonnen" : location.hash === "#technik" ? "technik" : location.hash === "#raketen" ? "raketen" : "form";
   if(!location.hash){ try{ startTab = localStorage.getItem(LS_KEY + "-tab") || "form"; }catch(e){} }
 
   // ---------- Start ----------
@@ -1701,7 +1724,7 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
 
   async function grunddaten(){
     const [k, m, b] = await Promise.all([
-      sb.from("kolonnen").select("id,nummer,farbe").eq("aktiv", true).order("nummer"),
+      sb.from("kolonnen").select("id,nummer,farbe").eq("aktiv", true).neq("typ", "rakete").order("nummer"),
       sb.from("kolonne_mitglieder").select("id,kolonne_id,name,funktion,position,aktiv").eq("aktiv", true),
       sb.from("kolonnen_berichte").select("*").gte("datum", new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10)).order("datum", { ascending: false })
     ]);
@@ -2081,6 +2104,78 @@ Beschädigt von: ${esc(Array.isArray(k.verursacher) ? k.verursacher.join(", ") :
     document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible"){ spaeter = false; laden().catch(() => {}); } });
     window.tbTechnikLaden = () => laden().catch(() => {});
   });
+})();
+</script>
+
+<script>
+/* Ergänzung 09.12.2026: Reiter Raketen (Tabelle raketen_eintraege; Kolonnen mit typ = 'rakete') */
+(function(){
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  let sb = null, ich = "", kolonnen = [], eintraege = [], laeuft = false;
+  const heute = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date());
+  function frist(datum){ const d = new Date(datum + "T12:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); }
+  function berlinJetzt(){ return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()).replace(" ", "T"); }
+  const offen = datum => berlinJetzt() < frist(datum) + "T18:00";
+  const fmtD = d => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+  const zahl = n => String(n).replace(".", ",");
+  const msg = (t, c) => { $("rk-msg").textContent = t; $("rk-msg").className = "msg" + (c ? " " + c : ""); };
+  async function laden(){
+    const k = await sb.from("kolonnen").select("id,nummer,farbe").eq("aktiv", true).eq("typ", "rakete").order("nummer");
+    kolonnen = k.error ? [] : k.data;
+    $("tab-raketen").hidden = !kolonnen.length;
+    if(!kolonnen.length){ if(!$("view-raketen").hidden) $("tab-form").click(); return; }
+    const sel = $("rk-kolonne"), alt = sel.value;
+    sel.innerHTML = kolonnen.map(x => `<option value="${x.id}">${esc(x.nummer)}</option>`).join("");
+    if(alt && kolonnen.some(x => x.id === alt)) sel.value = alt;
+    const e = await sb.from("raketen_eintraege").select("*").gte("datum", new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10)).order("datum", { ascending: false }).order("erstellt_am");
+    eintraege = e.error ? [] : e.data;
+    render();
+  }
+  function render(){
+    const k = $("rk-kolonne").value, l = eintraege.filter(x => x.kolonne_id === k);
+    const tage = [...new Set(l.map(x => x.datum))];
+    $("rk-liste").innerHTML = tage.map(d => {
+      const t = l.filter(x => x.datum === d);
+      const p = t.reduce((s, x) => s + (Number(x.pressung_m) || 0), 0), h = t.reduce((s, x) => s + (Number(x.hausanschluesse) || 0), 0);
+      return `<div class="rk-tag"><div class="ko-name">${esc(fmtD(d))} · Pressung ${zahl(Math.round(p * 10) / 10)} m · ${h} HA</div>
+        ${t.map(x => `<div class="rk-zeile"><div><div>${esc(x.adresse)}</div><div class="ko-sub">${x.pressung_m != null ? zahl(x.pressung_m) + " m" : "– m"} · ${x.hausanschluesse ?? 0} HA · ${esc(x.geschrieben_von_name || x.geschrieben_von)}</div></div>
+          ${x.geschrieben_von === ich && offen(x.datum) ? `<button type="button" class="kb-link" data-rk-weg="${x.id}">Löschen</button>` : ""}</div>`).join("")}</div>`;
+    }).join("") || '<p class="kb-hinweis">Noch keine Einträge für diese Kolonne.</p>';
+  }
+  async function speichern(){
+    if(laeuft) return;
+    const k = $("rk-kolonne").value, d = $("rk-datum").value, a = $("rk-adresse").value.trim(), pr = $("rk-pressung").value, ha = $("rk-ha").value;
+    if(!k) return msg("Bitte die Kolonne wählen.", "err");
+    if(!d || d > heute()) return msg("Bitte ein Datum wählen (nicht in der Zukunft).", "err");
+    if(!offen(d)) return msg("Für diesen Tag ist die Frist vorbei (Folgetag 18:00 Uhr).", "err");
+    if(!a) return msg("Bitte Adresse / Baustelle eintragen.", "err");
+    if(pr === "" && ha === "") return msg("Bitte Pressung oder Hausanschlüsse eintragen.", "err");
+    if(pr !== "" && !(Number(pr) >= 0 && Number(pr) <= 10000)) return msg("Bitte bei Pressung eine Zahl eintragen.", "err");
+    if(ha !== "" && !(Number.isInteger(Number(ha)) && Number(ha) >= 0 && Number(ha) <= 1000)) return msg("Bei Hausanschlüssen bitte eine ganze Zahl eintragen.", "err");
+    laeuft = true; $("rk-speichern").disabled = true; msg("Speichert …");
+    try{
+      const r = await sb.from("raketen_eintraege").insert({ kolonne_id: k, datum: d, adresse: a, pressung_m: pr === "" ? null : Math.round(Number(pr) * 10) / 10, hausanschluesse: ha === "" ? null : Number(ha) });
+      if(r.error) throw r.error;
+      $("rk-adresse").value = ""; $("rk-pressung").value = ""; $("rk-ha").value = "";
+      await laden(); msg("Gespeichert.", "ok");
+    }catch(e){
+      const m = (e && e.message) || "";
+      msg(e && (e.code === "42501" || /row-level|permission/i.test(m)) ? "Keine Berechtigung: Nur der Kolonnenführer dieser Kolonne oder ein Bauleiter darf eintragen." : "Nicht gespeichert. Bitte Verbindung prüfen und erneut tippen.", "err");
+    }finally{ laeuft = false; $("rk-speichern").disabled = false; }
+  }
+  $("rk-speichern").addEventListener("click", speichern);
+  $("rk-kolonne").addEventListener("change", render);
+  $("rk-liste").addEventListener("click", async ev => {
+    const t = ev.target.closest("[data-rk-weg]"); if(!t || laeuft) return;
+    if(t.dataset.ok !== "1"){ t.dataset.ok = "1"; t.textContent = "Wirklich löschen?"; return; }
+    laeuft = true;
+    const r = await sb.from("raketen_eintraege").delete().eq("id", t.dataset.rkWeg).select("id");
+    laeuft = false;
+    if(r.error || !r.data.length) msg("Nicht gelöscht (Frist vorbei oder keine Berechtigung).", "err"); else { await laden(); msg("Gelöscht.", "ok"); }
+  });
+  $("rk-datum").value = heute();
+  if(window.tbBereit) window.tbBereit.then(x => { sb = x.sb; ich = x.email.toLowerCase(); laden().catch(() => {}); });
 })();
 </script>
 
